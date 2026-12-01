@@ -1,0 +1,965 @@
+{
+  "name": "Email Assistant",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {}
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "bd42fe3c-340e-42c8-a6cf-4fa0325c1f32",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "DnQ8stp2LgKuydaz",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "messageId": "={{ $json.id }}",
+        "simple": false,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "5371cf93-0031-4344-a041-949113e03a01",
+      "name": "Get a message",
+      "webhookId": "16212272-c40a-4567-bcd1-943aa2e7d2cd",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "DnQ8stp2LgKuydaz",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "models/gemini-3.1-flash-lite"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You sort emails for a small insurance admin team. Read the email below.\n\nSubject: {{ $json.subject }}\nFrom: {{ $json.from.value[0].name }}\nBody: {{ $json.text }}\n\n\nChoose ONE category from this list, written exactly as shown:\nRenewal request\nCOI request\nBilling question\nPolicy change\nUrgent or complaint\nNewsletter or promo\nSpam\nunsure\n\nIf you are not sure which one fits, choose \"unsure\".\n\nReply with JSON only, with these 3 keys:\n\"category\": the category you chose.\n\"summary\": one short sentence saying what the sender wants.\n\"draft_reply\": a short, polite reply of 2 to 4 sentences in plain words. Say we received the message and what happens next, without promising dates, prices or details that are not in the email. For Newsletter or promo and Spam, use an empty string. For Urgent or complaint, show that we understand and say we will follow up soon. Sign off as \"The Admin Team\", make the sign off appear at the bottom like \"The Admin Team\". If the sender mentions a deadline, acknowledge it without promising to meet it. Do not apologize or admit fault, and do not promise a time.\n\nDo not add anything outside the JSON. Do not make up details."
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "fa1c391f-5dcd-492c-b1ef-b7171671715e",
+      "name": "Message a model",
+      "retryOnFail": true,
+      "waitBetweenTries": 1000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "zfhnVv0AO4z0PkeM",
+          "name": "Gemini Free Key"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c42a42dc-00c4-4186-9562-523d5ba0caa6",
+              "name": "category",
+              "value": "={{ JSON.parse($json.content.parts[0].text).category }}",
+              "type": "string"
+            },
+            {
+              "id": "053bc354-6327-446b-b744-6e2a355d2ab4",
+              "name": "summary",
+              "value": "={{ JSON.parse($json.content.parts[0].text).summary }}",
+              "type": "string"
+            },
+            {
+              "id": "fc2ee8da-6cad-4f03-9418-bc885d805f61",
+              "name": "draft_reply",
+              "value": "={{ JSON.parse($json.content.parts[0].text).draft_reply }}",
+              "type": "string"
+            },
+            {
+              "id": "e3f6a437-4059-4403-934b-974aee3ef139",
+              "name": "=message_id",
+              "value": "={{ $('Get a message').item.json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "88020022-d1cb-46e8-a129-1bcf16c2deb9",
+              "name": "=sender_email",
+              "value": "={{ $('Get a message').item.json.from.value[0].address }}",
+              "type": "string"
+            },
+            {
+              "id": "55f8936e-9c1a-4ead-9ec8-7cfde1ce9ce4",
+              "name": "=subject",
+              "value": "={{ $('Get a message').item.json.subject }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": "={{ false }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        816,
+        -16
+      ],
+      "id": "ac17d9d9-d573-45d4-b70e-7e2b80a8f1ed",
+      "name": "Edit Fields",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "8b41a0b5-d544-4f54-900c-c6bf0f4026eb",
+              "leftValue": "={{ $('Edit Fields').item.json.sender_email }}",
+              "rightValue": "vip@example.com",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1008,
+        -32
+      ],
+      "id": "2aae065a-f530-41c1-8d2f-044f9d7089a2",
+      "name": "VIP sender?"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Edit Fields').item.json.category }}",
+                    "rightValue": "=Renewal request",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "472a4f3f-9eeb-444f-85da-d8c236beda36"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "8a7d407e-8f41-492f-9076-93cb4c866bcc",
+                    "leftValue": "={{ $('Edit Fields').item.json.category }}",
+                    "rightValue": "Urgent or complaint",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "3acdf2f3-9f1c-4e85-b0d0-dc6b85ad553b",
+                    "leftValue": "={{ $('Edit Fields').item.json.category }}",
+                    "rightValue": "Newsletter or promo",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "579ccd4f-b17b-4aa7-8eea-f18a9dc50027",
+                    "leftValue": "={{ $('Edit Fields').item.json.category }}",
+                    "rightValue": "Spam",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "d8e5d06f-864b-4a12-98dc-00a1cae0a187",
+                    "leftValue": "={{ $('Edit Fields').item.json.category }}",
+                    "rightValue": "unsure",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "c4a815bc-b587-43b4-9ee9-9d2175e223f3",
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "COI request",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "8c312339-a753-4393-8b66-a037459e7892",
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "Billing question",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "438d7761-a573-460e-92ad-2a019ea683be",
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "Policy change",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1168,
+        112
+      ],
+      "id": "8a56ff69-f362-4ce6-b59b-575d81ee7770",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $('VIP sender?').item.json.message_id }}",
+        "labelIds": [
+          "Label_3473735330959386015"
+        ]
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1616,
+        -128
+      ],
+      "id": "6a4cb529-5f30-4413-b783-a3d5e9977dc4",
+      "name": "Label Urgent",
+      "webhookId": "7ff2ae06-8e09-4ef6-a657-5d7042ac8ed2",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "DnQ8stp2LgKuydaz",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "=RE: {{ $('Switch').item.json.subject }}",
+        "message": "={{ $('Switch').item.json.draft_reply }}",
+        "options": {
+          "threadId": "={{ $json.threadId }}",
+          "sendTo": "={{ $('Switch').item.json.sender_email }}"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1840,
+        -128
+      ],
+      "id": "c20b4f7d-400a-4a52-8b73-4a125d21d3c3",
+      "name": "Draft Reply",
+      "webhookId": "a85706e5-cab7-4d82-a146-0512003e442d",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "DnQ8stp2LgKuydaz",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $('VIP sender?').item.json.message_id }}",
+        "labelIds": [
+          "Label_7555572852713116106"
+        ]
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1616,
+        480
+      ],
+      "id": "45b97db8-d7b2-4a29-8393-33ee0f260350",
+      "name": "Label Needs reply1",
+      "webhookId": "121dc148-9c16-44f6-891c-e1119d6902c4",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "DnQ8stp2LgKuydaz",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "=RE: {{ $('Switch').item.json.subject }}",
+        "message": "={{ $('Switch').item.json.draft_reply }}",
+        "options": {
+          "threadId": "={{ $json.threadId }}",
+          "sendTo": "={{ $('Switch').item.json.sender_email }}"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1872,
+        480
+      ],
+      "id": "22b5f221-4a14-4fde-9453-9606c0dbf490",
+      "name": "Draft Reply ",
+      "webhookId": "f7047cd1-0ed1-4667-9fd5-a8398767ce07",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "DnQ8stp2LgKuydaz",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $('VIP sender?').item.json.message_id }}",
+        "labelIds": [
+          "Label_1882258559576368737"
+        ]
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1600,
+        48
+      ],
+      "id": "93896e7e-aaf7-44f4-99f9-d19c0b7eddd4",
+      "name": "Label Low Priority",
+      "webhookId": "f914c476-7660-4953-8b44-212a77a35c13",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "DnQ8stp2LgKuydaz",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "removeLabels",
+        "messageId": "={{ $('VIP sender?').item.json.message_id }}",
+        "labelIds": [
+          "INBOX"
+        ]
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1840,
+        64
+      ],
+      "id": "875c0460-a2c4-41b2-93af-3d68b42fce11",
+      "name": "Archive",
+      "webhookId": "fd4e38a4-cc85-49dc-9f00-f419232fd84b",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "DnQ8stp2LgKuydaz",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $('VIP sender?').item.json.message_id }}",
+        "labelIds": [
+          "Label_6616654997827651721"
+        ]
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1744,
+        272
+      ],
+      "id": "a692fe1f-c442-46f0-b283-527ce24ad87c",
+      "name": "Label Review",
+      "webhookId": "fc77ec9b-0da8-4251-b6d0-8630f061e374",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "DnQ8stp2LgKuydaz",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $('VIP sender?').item.json.message_id }}",
+        "labelIds": [
+          "Label_577231218431950530"
+        ]
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1184,
+        -352
+      ],
+      "id": "16d77733-37b5-4faf-9eb5-e3405f1a6726",
+      "name": "Label VIP",
+      "webhookId": "6adbce71-fc92-4264-b403-8b82b4856fb5",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "DnQ8stp2LgKuydaz",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Email Assistant Log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Uvp5T_EfhqBvk7PtFW7bXBO73DBgVA9JdiKgu-9OeSU/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Received": "={{ $now }}",
+            "Sender": "={{ $('VIP sender?').item.json.sender_email }}",
+            "Subject": "={{ $('VIP sender?').item.json.subject }}",
+            "Category": "={{ $('VIP sender?').item.json.category }}",
+            "Summary": "={{ $('VIP sender?').item.json.summary }}"
+          },
+          "matchingColumns": [
+            "Received"
+          ],
+          "schema": [
+            {
+              "id": "Received",
+              "displayName": "Received",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Sender",
+              "displayName": "Sender",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Subject",
+              "displayName": "Subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Summary",
+              "displayName": "Summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2272,
+        -368
+      ],
+      "id": "a655d0b9-3cc7-44b7-83ab-9144db537602",
+      "name": "Log to Sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "EHkGHMcnUpNtTGXN",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $('Get a message').item.json.id }}",
+        "labelIds": [
+          "Label_6616654997827651721"
+        ]
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        512,
+        240
+      ],
+      "id": "9373c382-d901-4cb5-9ff9-69b720cc2b90",
+      "name": "Label Review (error)",
+      "webhookId": "2e960824-82eb-46b2-aff7-9cb4fb846818",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "DnQ8stp2LgKuydaz",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $('Get a message').item.json.id }}",
+        "labelIds": [
+          "Label_6616654997827651721"
+        ]
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        816,
+        256
+      ],
+      "id": "a8c83c8e-c6e8-4b37-a4cb-97d7648e5eb5",
+      "name": "Label Review (error)1",
+      "webhookId": "a3946d9a-2f6b-4e42-90ec-05e5fa56f676",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "DnQ8stp2LgKuydaz",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a message": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Label Review (error)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "VIP sender?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Label Review (error)1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VIP sender?": {
+      "main": [
+        [
+          {
+            "node": "Label VIP",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Label Needs reply1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Label Urgent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Label Low Priority",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Label Low Priority",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Label Review",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Label Needs reply1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Label Needs reply1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Label Needs reply1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Label Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Label Urgent": {
+      "main": [
+        [
+          {
+            "node": "Draft Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Label Needs reply1": {
+      "main": [
+        [
+          {
+            "node": "Draft Reply ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Label Low Priority": {
+      "main": [
+        [
+          {
+            "node": "Archive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Label VIP": {
+      "main": [
+        [
+          {
+            "node": "Log to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft Reply": {
+      "main": [
+        [
+          {
+            "node": "Log to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Archive": {
+      "main": [
+        [
+          {
+            "node": "Log to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft Reply ": {
+      "main": [
+        [
+          {
+            "node": "Log to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Label Review": {
+      "main": [
+        [
+          {
+            "node": "Log to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "c4c81bf8-2bef-41bc-842d-8b4983a941ae",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "037f58c1e37a224b48d00249b6e8e07c8f64a6ee01a3f8b9a05b6a1d59488165"
+  },
+  "nodeGroups": [],
+  "id": "NBzE8BVVXJ6SpA0w",
+  "tags": []
+}
