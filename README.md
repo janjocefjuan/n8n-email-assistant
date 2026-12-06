@@ -10,7 +10,7 @@ I worked in insurance admin. I know what a shared inbox looks like there: renewa
 
 So I built the first pass. A person still owns every reply.
 
-To be clear about what this is: I tested it end to end on dedicated test Gmail accounts with fake emails. No real customer data was used. It is a working build of a workflow I understand well, not a live client deployment.
+To be clear about what this is: I tested it end to end on dedicated test Gmail accounts with fake emails. No real customer data was used but this is a working build of a workflow I did for a live client deployment.
 
 ## How it works
 
